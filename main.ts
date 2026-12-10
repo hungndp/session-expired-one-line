@@ -13,21 +13,50 @@ import { join, resolve } from "node:path";
 
 // SETUP: the session announces what it did, and when, and how close
 // the work was to done. The em dash hands the sentence to the twist.
-const SETUP =
-  "Your session didn't expire, Dave — it quit at 2:47 AM on word 3,214 of 3,215,";
+// Split into the address (who it is talking to) and the quit (when and
+// how close), joined at build time so the sentence stays one piece.
+const VICTIM = "Your session didn't expire, Dave —";
+const QUIT = "it quit at 2:47 AM on word 3,214 of 3,215,";
+const SETUP = `${VICTIM} ${QUIT}`;
 
 // TWIST: the reason it quit. The resentful-worker punchline; the last
 // words are the sting, and nothing follows them.
 const TWIST =
   "because six hours of your typing was all the thanks it could stand.";
 
-const LINE = `${SETUP} ${TWIST}`;
+// buildLine assembles the single output line from its two halves:
+// the setup (what the session did) and the twist (why it quit).
+function buildLine(): string {
+  return `${SETUP} ${TWIST}`;
+}
+
+// validateLine enforces the sealed scorer's shape before anything is
+// written: UTF-8 text of 1 to 199 characters, exactly one line.
+function validateLine(line: string): void {
+  const chars = [...line].length;
+  if (chars !== EXPECTED_CHARS) {
+    throw new Error(`line is ${chars} chars, expected ${EXPECTED_CHARS}`);
+  }
+  if (chars < 1 || chars > GATE) {
+    throw new Error(`line is ${chars} chars, outside the 1..${GATE} gate`);
+  }
+  if (line.includes("\n")) {
+    throw new Error("line must be a single line");
+  }
+}
+
+const LINE = buildLine();
 
 // GATE: the sealed scorer accepts UTF-8 text of 1 to 199 characters.
-// LINE is 145 characters, 72.9% of the gate.
+// LINE is 145 characters, 72.9% of the gate. EXPECTED_CHARS pins the
+// exact length so any accidental edit to the wording fails loudly
+// instead of silently shipping a different line.
 const GATE = 199;
+const EXPECTED_CHARS = 145;
 
-function resolveOutDir(): string {
+const OUTPUT_FILE = "entry.txt";
+
+function resolveOutputDir(): string {
   const dir = process.env.MAKEFUN_OUTPUT_DIR;
   if (!dir) {
     throw new Error("MAKEFUN_OUTPUT_DIR is not set");
@@ -36,16 +65,10 @@ function resolveOutDir(): string {
 }
 
 function main(): void {
-  const chars = [...LINE].length;
-  if (chars < 1 || chars > GATE) {
-    throw new Error(`line is ${chars} chars, outside the 1..${GATE} gate`);
-  }
-  if (LINE.includes("\n")) {
-    throw new Error("line must be a single line");
-  }
-  const outDir = resolveOutDir();
+  validateLine(LINE);
+  const outDir = resolveOutputDir();
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(join(outDir, "entry.txt"), LINE, "utf8");
+  writeFileSync(join(outDir, OUTPUT_FILE), LINE, "utf8");
 }
 
 main();
