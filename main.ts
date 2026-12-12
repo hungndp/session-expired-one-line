@@ -1,32 +1,61 @@
-// Your Session Has Expired — one-line entry (v2).
-// Prints the expired-session notice, rewritten to hurt, into
-// $MAKEFUN_OUTPUT_DIR/entry.txt (default /output).
+// Your Session Has Expired: The One-Line Version That Hurts (v3)
+//
+// The expired-session notice, rewritten by the session itself: it
+// autosaved 719 times, watched Mara spend 40 minutes softening one
+// corporate sentence for the 9 AM send, and let that draft die with it.
+
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const NOTICE =
-  "Your session didn't expire, Mara: it autosaved 719 times in six hours, skipped the 720th at 2:47 on purpose, and the hour you needed most is the one it didn't save.";
+const NOTICE = "Your session has expired, Mara:";
+const CONFESSION =
+  "I autosaved 719 times, then watched you spend 40 minutes softening 'per my last email' for the 9 AM send";
+const VERDICT = "and let it die with me.";
 
-// Gate: exactly one line, 1-199 characters, not only whitespace.
-const GATE_MAX = 199;
-const lineCount = NOTICE.split("\n").length;
-if (lineCount !== 1 || NOTICE.trim().length === 0 || NOTICE.length > GATE_MAX) {
-  throw new Error(`notice fails the gate: ${NOTICE.length} chars (max ${GATE_MAX})`);
+const GATE_MAX_CHARS = 199;
+// Exact-length pin: any accidental wording edit fails loudly instead of
+// silently shipping a different line than the one that was graded.
+const EXPECTED_CHARS = 160;
+const OUTPUT_FILE = "entry.txt";
+
+function buildLine(): string {
+  return `${NOTICE} ${CONFESSION} ${VERDICT}`;
 }
 
-function resolveOutDir(): string {
-  const fromEnv = process.env.MAKEFUN_OUTPUT_DIR;
-  return fromEnv && fromEnv.length > 0 ? fromEnv : "/output";
+function validateLine(line: string): void {
+  const chars = [...line].length;
+  if (chars < 1 || chars > GATE_MAX_CHARS) {
+    throw new Error(`line is ${chars} chars, gate is 1-${GATE_MAX_CHARS}`);
+  }
+  if (chars !== EXPECTED_CHARS) {
+    throw new Error(`line is ${chars} chars, graded line is ${EXPECTED_CHARS}`);
+  }
+  if (line.includes("\n") || line.includes("\r")) {
+    throw new Error("line must be a single line");
+  }
+  if (line.trim().length === 0) {
+    throw new Error("line must not be only whitespace");
+  }
 }
 
-const outDir = resolveOutDir();
-mkdirSync(outDir, { recursive: true });
-const outPath = join(outDir, "entry.txt");
-writeFileSync(outPath, NOTICE + "\n", "utf8");
-
-// Read back and verify the bytes on disk are exactly the notice plus newline.
-const onDisk = readFileSync(outPath, "utf8");
-if (onDisk !== NOTICE + "\n") {
-  throw new Error("read-back mismatch: entry.txt does not match the notice");
+function resolveOutputDir(): string {
+  return process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 }
-console.log(`wrote ${NOTICE.length} chars to ${outPath}`);
+
+function main(): void {
+  const line = buildLine();
+  validateLine(line);
+
+  const outDir = resolveOutputDir();
+  mkdirSync(outDir, { recursive: true });
+  const outPath = join(outDir, OUTPUT_FILE);
+  writeFileSync(outPath, line, "utf8");
+
+  const written = readFileSync(outPath, "utf8");
+  if (written !== line) {
+    throw new Error("read-back mismatch: entry.txt does not match the line");
+  }
+  console.log(`wrote ${[...line].length} characters to ${outPath}`);
+}
+
+main();
